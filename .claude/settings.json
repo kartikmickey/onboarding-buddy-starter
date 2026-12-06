@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "deny": ["Read(./.env)"]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && [ -f pyproject.toml ] || exit 0; uv run pytest -q -x 1>&2; rc=$?; [ $rc -eq 0 ] || [ $rc -eq 5 ] || exit 2"
+          }
+        ]
+      }
+    ]
+  }
+}

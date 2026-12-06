@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding Buddy</title>
+<style>
+  :root { --accent:#6d3fd1; --bg:#f6f4fb; --card:#fff; --ink:#1f1b2e; --muted:#6b657d; --line:#e4dff0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--ink); height:100vh; display:flex; flex-direction:column; }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:12px 20px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { margin:0; font-size:17px; } header small { color:var(--muted); }
+  button { font:inherit; cursor:pointer; }
+  #new { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 12px; }
+  #chat { flex:1; overflow-y:auto; padding:20px; max-width:760px; width:100%; margin:0 auto; }
+  .row { display:flex; margin:12px 0; } .row.user { justify-content:flex-end; }
+  .bubble { max-width:85%; padding:10px 14px; border-radius:14px; white-space:pre-wrap; }
+  .user .bubble { background:var(--accent); color:#fff; }
+  .bot .bubble { background:var(--card); border:1px solid var(--line); }
+  .meta { color:var(--muted); font-size:12px; margin-top:6px; }
+  .cites { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; }
+  .cite { font-size:12px; background:#efe9fb; color:var(--accent); border-radius:999px; padding:2px 10px; }
+  details { margin-top:8px; font-size:13px; } summary { cursor:pointer; color:var(--accent); }
+  .src { display:grid; grid-template-columns:1fr 90px 40px; gap:8px; align-items:center; margin:6px 0; }
+  .bar { height:6px; background:#ece8f5; border-radius:3px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--accent); }
+  form { max-width:760px; width:100%; margin:0 auto; padding:12px 20px 20px; display:flex; gap:8px; }
+  #q { flex:1; padding:12px 14px; border:1px solid var(--line); border-radius:12px; font:inherit; }
+  #send { background:var(--accent); color:#fff; border:0; border-radius:12px; padding:0 18px; }
+  #send:disabled { opacity:.5; cursor:default; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chip { border:1px solid var(--line); background:var(--card); color:var(--accent); border-radius:999px; padding:6px 12px; font-size:13px; }
+  .chip:hover { background:#efe9fb; }
+  #welcome { text-align:center; color:var(--muted); margin-top:40px; } #welcome h2 { color:var(--ink); margin:0 0 4px; }
+  #welcome .chips { justify-content:center; }
+  footer { text-align:center; color:var(--muted); font-size:12px; padding-bottom:10px; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Onboarding Buddy</h1><small>Answers only from Paynow's onboarding docs</small></div>
+  <button id="new" type="button">+ New chat</button>
+</header>
+<div id="chat"></div>
+<form id="form">
+  <input id="q" type="text" placeholder="Ask Buddy anything..." autocomplete="off" autofocus>
+  <button id="send" type="submit">Ask</button>
+</form>
+<footer>Check the cited doc before you act on an answer.</footer>
+<script>
+const chat = document.getElementById("chat"), form = document.getElementById("form");
+const input = document.getElementById("q"), send = document.getElementById("send");
+
+const STARTERS = [
+  "How do I get access to the staging database?",
+  "When can I deploy to production?",
+  "How many days of paid leave do I get?",
+  "What should I set up on my first day?",
+  "How does on-call work?",
+  "What do I do if I commit a secret by mistake?"
+];
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;   // plain text only, never HTML
+  return e;
+}
+function chips(list, parent) {
+  const box = el("div", "chips");
+  list.forEach(q => {
+    const b = el("button", "chip", q); b.type = "button";
+    b.addEventListener("click", () => ask(q));
+    box.appendChild(b);
+  });
+  parent.appendChild(box);
+}
+function showStart() {
+  const w = el("div"); w.id = "welcome";
+  w.appendChild(el("h2", "", "Hi, I'm Buddy"));
+  w.appendChild(el("div", "", "Try asking:"));
+  chips(STARTERS, w);
+  chat.appendChild(w);
+}
+function add(role, text) {
+  const row = el("div", "row " + role), bubble = el("div", "bubble", text);
+  row.appendChild(bubble); chat.appendChild(row);
+  chat.scrollTop = chat.scrollHeight;
+  return bubble;
+}
+function showReply(bubble, d, seconds) {
+  bubble.textContent = d.answer;
+  if (d.citations.length) {
+    const c = el("div", "cites");
+    d.citations.forEach(x => c.appendChild(el("span", "cite", x.file + " › " + x.heading)));
+    bubble.appendChild(c);
+  }
+  const det = el("details"); det.appendChild(el("summary", "", "How I found this"));
+  d.sources.forEach(s => {
+    const r = el("div", "src");
+    r.appendChild(el("span", "", s.heading + " (" + s.file + ")"));
+    const bar = el("div", "bar"), fill = el("i"); fill.style.width = Math.max(0, Math.min(1, s.score)) * 100 + "%";
+    bar.appendChild(fill); r.appendChild(bar); r.appendChild(el("span", "", s.score.toFixed(2)));
+    det.appendChild(r);
+  });
+  bubble.appendChild(det);
+  bubble.appendChild(el("div", "meta", seconds.toFixed(1) + " s"));
+  if (d.status === "answered" && d.follow_ups.length) chips(d.follow_ups, bubble);
+  else if (d.status === "not_found") { bubble.appendChild(el("div", "meta", "Try asking:")); chips(STARTERS.slice(0, 3), bubble); }
+}
+async function ask(q) {
+  q = q.trim(); if (!q || send.disabled) return;
+  const w = document.getElementById("welcome"); if (w) w.remove();
+  document.querySelectorAll(".chips").forEach(c => c.remove());   // old suggestions go stale
+  input.value = ""; send.disabled = true;
+  add("user", q);
+  const bubble = add("bot", "Thinking...");
+  const t0 = performance.now();
+  try {
+    const r = await fetch("/ask/details", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: q }) });
+    const d = await r.json();
+    if (!r.ok) bubble.textContent = "Sorry: " + (d.detail || "something went wrong.");
+    else showReply(bubble, d, (performance.now() - t0) / 1000);
+  } catch (err) { bubble.textContent = "Sorry: could not reach the service."; }
+  send.disabled = false; input.focus(); chat.scrollTop = chat.scrollHeight;
+}
+form.addEventListener("submit", e => { e.preventDefault(); ask(input.value); });
+document.getElementById("new").addEventListener("click", () => { chat.textContent = ""; showStart(); input.focus(); });
+showStart();
+</script>
+</body>
+</html>
