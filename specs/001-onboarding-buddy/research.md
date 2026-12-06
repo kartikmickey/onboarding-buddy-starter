@@ -48,5 +48,5 @@ All choices below were given in the plan input. The items marked "verified" were
 - **Rationale**: constitution IV and CLAUDE.md house rules.
 
 ## R10. Index file
-- **Decision**: `index.json` at the repo root, listed in `.gitignore` as a generated file. It holds chunk text, file, heading, deprecated flag and the vector.
-- **Alternatives**: commit it (large diffs, stale risk).
+- **Decision (updated 2026-12-06)**: `index.json` at the repo root is committed so a host such as Render needs no key or embedding calls at build time. Rebuild it with `uv run buddy index` and recommit whenever `docs/` or the embedding model changes.
+- **Alternatives**: build during deploy (always fresh, but needs the key at build time and costs embedding calls on every deploy); keep it git-ignored (a fresh deploy has no index and every question returns 503).

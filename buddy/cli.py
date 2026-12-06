@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -22,7 +23,8 @@ def main(argv=None, *, models=None, root=None) -> int:
     sub.add_parser("index", help="build index.json from docs/")
     sub.add_parser("eval", help="run evals/golden.jsonl")
     p_serve = sub.add_parser("serve", help="start the HTTP service")
-    p_serve.add_argument("--port", type=int, default=8000)
+    p_serve.add_argument("--host", default="127.0.0.1")
+    p_serve.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8000)))
     p_ask = sub.add_parser("ask", help="ask one question")
     p_ask.add_argument("question")
     args = parser.parse_args(argv)
@@ -33,7 +35,7 @@ def main(argv=None, *, models=None, root=None) -> int:
 
         from buddy.api import create_app
 
-        uvicorn.run(create_app(root=root), host="127.0.0.1", port=args.port)
+        uvicorn.run(create_app(root=root), host=args.host, port=args.port)
         return 0
     docs, index_path = root / "docs", root / "index.json"
     try:

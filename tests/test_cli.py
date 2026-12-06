@@ -63,3 +63,24 @@ def test_model_error_never_leaks_secrets_and_exits_1(root, fake, capsys, monkeyp
     assert code == 1
     assert "SECRET-KEY-123" not in captured.out + captured.err
     assert "model service" in captured.err.lower()
+
+
+def test_serve_passes_host_and_port_to_uvicorn(root, monkeypatch):
+    import uvicorn
+
+    calls = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, host, port: calls.append((host, port)))
+    assert main(["serve", "--host", "0.0.0.0", "--port", "9100"], root=root) == 0
+    assert calls == [("0.0.0.0", 9100)]
+
+
+def test_serve_defaults_to_localhost_and_uses_port_env_var(root, monkeypatch):
+    import uvicorn
+
+    calls = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, host, port: calls.append((host, port)))
+    monkeypatch.delenv("PORT", raising=False)
+    main(["serve"], root=root)
+    monkeypatch.setenv("PORT", "10000")
+    main(["serve"], root=root)
+    assert calls == [("127.0.0.1", 8000), ("127.0.0.1", 10000)]
